@@ -172,7 +172,7 @@ function navigate() {
   document.querySelectorAll(".page").forEach(page => page.classList.add("hidden"));
   const route = hash.slice(1);
   if (route.startsWith("book/")) { el("detail-page").classList.remove("hidden"); showDetail(route.split("/")[1]); }
-  else if (route === "catalog" || route.startsWith("catalog?")) { el("catalog-page").classList.remove("hidden"); renderCatalog(); }
+  else if (route === "catalog" || route.startsWith("catalog?")) { const params = new URLSearchParams(route.split("?")[1] || ""); if (params.has("category")) el("filter-category").value = params.get("category"); el("catalog-page").classList.remove("hidden"); renderCatalog(); }
   else if (route === "cart") { el("cart-page").classList.remove("hidden"); renderCart(); }
   else if (route === "checkout") { el("checkout-page").classList.remove("hidden"); renderCheckout(); }
   else { el("home-page").classList.remove("hidden"); }
