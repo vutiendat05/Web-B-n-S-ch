@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Nhà Sách Mộc - chọn sách hay, nuôi dưỡng tri thức mỗi ngày.">
+  <title>Nhà Sách Mộc | Sách hay mỗi ngày</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="announcement">Giao hàng miễn phí cho đơn từ 300.000₫ · Ưu đãi mã GIAM10</div>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="Nhà Sách Mộc - Trang chủ"><span class="brand-mark">M</span><span>nhà sách <b>mộc.</b><small>Đọc để lớn lên</small></span></a>
+    <form class="header-search" id="search-form"><input id="search-input" type="search" placeholder="Tìm tên sách, tác giả..." aria-label="Tìm sách"><button aria-label="Tìm kiếm">⌕</button></form>
+    <nav class="main-nav"><a href="#home">Trang chủ</a><a href="#catalog">Danh mục sách</a><a href="#catalog?category=Văn học">Văn học</a></nav>
+    <div class="header-actions"><a class="cart-link" href="#cart">Giỏ hàng <span id="cart-count">0</span></a></div>
+  </header>
+
+  <main>
+    <section id="home-page" class="page">
+      <section class="hero container">
+        <div class="hero-copy"><span class="eyebrow">MỘT TRANG SÁCH · VẠN HÀNH TRÌNH</span><h1>Chạm vào tri thức,<br><em>mở lối</em> tâm hồn.</h1><p>Mỗi cuốn sách là một cánh cửa. Cùng Nhà Sách Mộc tìm câu chuyện dành riêng cho bạn.</p><a class="btn btn-primary" href="#catalog">Khám phá sách <span>→</span></a><div class="hero-note">✦ Tuyển chọn sách hay · Giao tận nhà</div></div>
+        <div class="hero-art"><div class="sun"></div><div class="hero-book book-one">NHỮNG<br>TRANG<br>ĐỜI</div><div class="hero-book book-two">ĐỌC<br>VÀ<br>MƠ</div><div class="hero-plant">✳</div><span class="art-caption">THE ART OF SLOW LIVING</span></div>
+      </section>
+      <section class="container benefit-row"><div><span>✧</span><b>Sách tuyển chọn</b><small>Chất lượng nội dung</small></div><div><span>↗</span><b>Giao hàng nhanh</b><small>Đóng gói cẩn thận</small></div><div><span>♡</span><b>Ưu đãi mỗi ngày</b><small>Giá tốt cho bạn đọc</small></div></section>
+      <section class="container section"><div class="section-heading"><div><span class="eyebrow">ĐƯỢC ĐỌC NHIỀU</span><h2>Sách bán chạy</h2></div><a href="#catalog" class="text-link">Xem tất cả →</a></div><div id="best-sellers" class="book-grid"></div></section>
+      <section class="container section"><div class="section-heading"><div><span class="eyebrow">VỪA LÊN KỆ</span><h2>Sách mới phát hành</h2></div><a href="#catalog" class="text-link">Khám phá →</a></div><div id="new-books" class="book-grid"></div></section>
+      <section class="container promo"><div><span class="eyebrow">MỘT MÓN QUÀ CHO BẢN THÂN</span><h2>Dành thời gian<br>cho một cuốn sách hay.</h2><p>Nhập mã <b>GIAM10</b> để giảm 10% cho đơn hàng của bạn.</p><a href="#catalog" class="btn btn-light">Chọn sách ngay →</a></div><div class="promo-stamp">READ<br>MORE<br>WORRY<br>LESS</div></section>
+      <section class="container section"><div class="section-heading"><div><span class="eyebrow">GIÁ TỐT MỖI NGÀY</span><h2>Sách ưu đãi</h2></div></div><div id="sale-books" class="book-grid"></div></section>
+    </section>
+
+    <section id="catalog-page" class="page hidden container section">
+      <div class="page-intro"><span class="eyebrow">TỦ SÁCH NHÀ MỘC</span><h1>Khám phá sách</h1><p>Tìm cuốn sách tiếp theo cho hành trình của bạn.</p></div>
+      <div class="catalog-layout"><aside class="filters"><h3>Bộ lọc</h3><label>Thể loại<select id="filter-category"><option value="">Tất cả thể loại</option></select></label><label>Nhà xuất bản<select id="filter-publisher"><option value="">Tất cả NXB</option></select></label><label>Giá từ (₫)<input id="filter-min" type="number" min="0" placeholder="0"></label><label>Đến giá (₫)<input id="filter-max" type="number" min="0" placeholder="Không giới hạn"></label><label>Đánh giá tối thiểu<select id="filter-rating"><option value="0">Tất cả</option><option value="4">Từ 4 sao</option><option value="4.5">Từ 4.5 sao</option></select></label><button id="clear-filters" class="btn btn-outline full">Xóa bộ lọc</button></aside>
+      <div class="catalog-results"><div class="catalog-toolbar"><span id="result-count">Đang tải sách...</span><select id="sort-select" aria-label="Sắp xếp"><option value="newest">Mới nhất</option><option value="popular">Bán chạy nhất</option><option value="priceAsc">Giá thấp đến cao</option><option value="priceDesc">Giá cao đến thấp</option></select></div><div id="catalog-grid" class="book-grid"></div></div></div>
+    </section>
+
+    <section id="detail-page" class="page hidden container section"><div id="detail-content"></div></section>
+    <section id="cart-page" class="page hidden container section"><div class="page-intro"><span class="eyebrow">GIỎ HÀNG CỦA BẠN</span><h1>Sách bạn đã chọn</h1></div><div id="cart-content"></div></section>
+    <section id="checkout-page" class="page hidden container section"><div class="page-intro"><span class="eyebrow">BƯỚC CUỐI CÙNG</span><h1>Thông tin giao hàng</h1></div><div id="checkout-content"></div></section>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"><a class="brand brand-footer" href="#home"><span class="brand-mark">M</span><span>nhà sách <b>mộc.</b><small>Đọc để lớn lên</small></span></a><p>Nuôi dưỡng thói quen đọc, lan tỏa tri thức.</p><span>© 2026 Nhà Sách Mộc</span></div></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
