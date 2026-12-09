@@ -75,6 +75,41 @@ async function showDetail(id) {
       <div class="detail-actions"><button class="btn btn-primary" id="detail-add" ${book.Stock < 1 ? "disabled" : ""}>Thêm vào giỏ</button><button class="btn btn-outline" id="detail-buy" ${book.Stock < 1 ? "disabled" : ""}>Mua ngay →</button></div>
       </div></div>
       <section class="section"><div class="section-heading"><div><span class="eyebrow">CÓ THỂ BẠN SẼ THÍCH</span><h2>Sách cùng thể loại</h2></div></div><div class="book-grid">${related.map(bookCard).join("")}</div></section>`;
+    el("detail-content").insertAdjacentHTML("beforeend", `
+      <section class="section review-section">
+        <div class="section-heading"><div><span class="eyebrow">GÓC CHIA SẺ</span><h2>Đánh giá từ độc giả</h2></div></div>
+        <div id="reviews-list"><p class="book-author">Đang tải đánh giá...</p></div>
+        <form id="review-form" class="checkout-form review-form">
+          <h3>Viết đánh giá của bạn</h3>
+          <label>Tên hiển thị<input name="customerName" required maxlength="100" placeholder="Tên của bạn"></label>
+          <label>Số sao<select name="rating"><option value="5">★★★★★ - Rất hài lòng</option><option value="4">★★★★ - Hài lòng</option><option value="3">★★★ - Bình thường</option><option value="2">★★ - Chưa hài lòng</option><option value="1">★ - Không hài lòng</option></select></label>
+          <label>Nhận xét<textarea name="comment" required maxlength="1000" placeholder="Chia sẻ cảm nhận của bạn..."></textarea></label>
+          <button class="btn btn-outline" type="submit">Gửi đánh giá</button>
+        </form>
+      </section>`);
+    async function refreshReviews() {
+      try {
+        const reviews = await api("/api/books/" + book.Id + "/reviews");
+        el("reviews-list").innerHTML = reviews.length ? reviews.map(r =>
+          `<article class="review-item"><b>${escapeHtml(r.CustomerName)}</b><span class="rating"> ${"★".repeat(r.Rating)}${"☆".repeat(5-r.Rating)}</span><p>${escapeHtml(r.Comment)}</p><small>${new Date(r.CreatedAt).toLocaleDateString("vi-VN")}</small></article>`).join("") : '<p class="book-author">Chưa có đánh giá. Hãy là người đầu tiên chia sẻ nhé!</p>';
+      } catch (error) { el("reviews-list").innerHTML = '<p class="book-author">Chưa thể tải đánh giá.</p>'; }
+    }
+    refreshReviews();
+    el("review-form").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const payload = Object.fromEntries(form.entries());
+      payload.rating = Number(payload.rating);
+      const submit = event.currentTarget.querySelector("button[type=submit]");
+      submit.disabled = true;
+      try {
+        await api("/api/books/" + book.Id + "/reviews", { method: "POST", body: JSON.stringify(payload) });
+        toast("Cảm ơn bạn đã gửi đánh giá!");
+        event.currentTarget.reset();
+        await refreshReviews();
+      } catch (error) { toast(error.message); }
+      finally { submit.disabled = false; }
+    };
     let qty = 1;
     el("detail-minus").onclick = () => { qty = Math.max(1, qty - 1); el("detail-qty").textContent = qty; };
     el("detail-plus").onclick = () => { qty = Math.min(Math.max(1, book.Stock), qty + 1); el("detail-qty").textContent = qty; };
