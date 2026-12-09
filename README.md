@@ -42,7 +42,9 @@ Website bán sách trực tuyến với frontend HTML/CSS/JavaScript thuần, ba
 ## API chính
 - `GET /api/books`: danh sách sách; hỗ trợ `q`, `category`, `publisher`, `minPrice`, `maxPrice`, `minRating`, `sort`.
 - `GET /api/books/:id`: chi tiết sách.
-- `POST /api/orders`: tạo đơn hàng và lưu chi tiết đơn.
+- `GET /api/books/:id/reviews`: danh sách đánh giá của sách.
+- `POST /api/books/:id/reviews`: gửi đánh giá và cập nhật điểm trung bình.
+- `POST /api/orders`: tạo đơn hàng, lưu chi tiết và cập nhật tồn kho.
 
 ## Ghi chú
 - Frontend gọi API cùng origin; không kết nối SQL Server trực tiếp từ trình duyệt.
