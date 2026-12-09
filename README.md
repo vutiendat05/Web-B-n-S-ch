@@ -32,7 +32,7 @@ Website bán sách trực tuyến với frontend HTML/CSS/JavaScript thuần, ba
    DB_ENCRYPT=false
    DB_TRUST_SERVER_CERTIFICATE=true
    ```
-   Nếu dùng Windows Authentication, xem ghi chú trong `server.js` và cấu hình tài khoản SQL Server phù hợp.
+   Backend hiện dùng SQL Server Authentication (`DB_USER` và `DB_PASSWORD`). Hãy bật TCP/IP và SQL Server Authentication trong cấu hình SQL Server nếu cần.
 4. Chạy:
    ```bash
    npm start
