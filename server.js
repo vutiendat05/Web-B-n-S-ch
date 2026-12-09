@@ -70,6 +70,48 @@ app.get("/api/books", async (req, res) => {
   }
 });
 
+
+app.get("/api/books/:id/reviews", async (req, res) => {
+  try {
+    const pool = await getPool();
+    const result = await pool.request().input("id", sql.Int, Number(req.params.id))
+      .query("SELECT Id, CustomerName, Rating, Comment, CreatedAt FROM dbo.Reviews WHERE BookId = @id ORDER BY CreatedAt DESC");
+    res.json(result.recordset);
+  } catch (error) {
+    console.error("GET reviews:", error.message);
+    res.status(503).json({ message: "Không thể tải đánh giá." });
+  }
+});
+
+app.post("/api/books/:id/reviews", async (req, res) => {
+  const name = String(req.body?.customerName || "").trim();
+  const comment = String(req.body?.comment || "").trim();
+  const rating = Number(req.body?.rating);
+  if (!name || name.length > 100 || !comment || comment.length > 1000 || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: "Vui lòng nhập tên, nội dung và số sao hợp lệ." });
+  }
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input("bookId", sql.Int, Number(req.params.id))
+      .input("name", sql.NVarChar(100), name)
+      .input("rating", sql.TinyInt, rating)
+      .input("comment", sql.NVarChar(1000), comment)
+      .query(`INSERT INTO dbo.Reviews(BookId, CustomerName, Rating, Comment)
+        OUTPUT INSERTED.Id, INSERTED.CustomerName, INSERTED.Rating, INSERTED.Comment, INSERTED.CreatedAt
+        VALUES(@bookId, @name, @rating, @comment)`);
+    await pool.request().input("bookId", sql.Int, Number(req.params.id))
+      .query(`UPDATE dbo.Books SET
+        Rating = (SELECT AVG(CAST(Rating AS DECIMAL(3,1))) FROM dbo.Reviews WHERE BookId = @bookId),
+        ReviewCount = (SELECT COUNT(*) FROM dbo.Reviews WHERE BookId = @bookId)
+        WHERE Id = @bookId`);
+    res.status(201).json(result.recordset[0]);
+  } catch (error) {
+    console.error("POST review:", error.message);
+    res.status(400).json({ message: "Không thể lưu đánh giá cho sách này." });
+  }
+});
+
 app.get("/api/books/:id", async (req, res) => {
   try {
     const pool = await getPool();
