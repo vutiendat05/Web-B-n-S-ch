@@ -43,7 +43,7 @@ app.use(express.static(path.join(__dirname, "public")));
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
   const derived = await scrypt(password, salt, 64);
-  return `scrypt${salt.toString("hex")}${derived.toString("hex")}`;
+  return `scrypt$${salt.toString("hex")}$${derived.toString("hex")}`;
 }
 async function verifyPassword(password, storedHash) {
   const [algorithm, saltHex, hashHex] = String(storedHash || "").split("$");
@@ -68,7 +68,7 @@ app.post("/api/auth/register", async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
   if (fullName.length < 2 || fullName.length > 100 ||
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
       password.length < 8 || Buffer.byteLength(password, "utf8") > 128) {
     return res.status(400).json({ message: "Vui lòng nhập họ tên hợp lệ, email đúng định dạng và mật khẩu từ 8 đến 128 byte." });
   }
