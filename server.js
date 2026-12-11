@@ -2,10 +2,133 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const sql = require("mssql");
+const crypto = require("crypto");
+const { promisify } = require("util");
+const scrypt = promisify(crypto.scrypt);
 
 const app = express();
 app.use(express.json({ limit: "100kb" }));
+
+// Phiên đăng nhập lưu trong bộ nhớ: phù hợp chạy local/đồ án, sẽ mất khi restart server.
+const sessions = new Map();
+const SESSION_COOKIE = "moc_session";
+const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
+
+function readSessionToken(req) {
+  const cookies = String(req.headers.cookie || "").split(";");
+  const entry = cookies.map(x => x.trim()).find(x => x.startsWith(SESSION_COOKIE + "="));
+  return entry ? decodeURIComponent(entry.slice(SESSION_COOKIE.length + 1)) : "";
+}
+function setSessionCookie(res, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL / 1000}${secure}`);
+}
+function clearSessionCookie(res) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`);
+}
+app.use((req, res, next) => {
+  const token = readSessionToken(req);
+  const session = token && sessions.get(token);
+  if (session && session.expiresAt > Date.now()) {
+    req.authUser = session.user;
+    session.expiresAt = Date.now() + SESSION_TTL;
+  } else if (token) {
+    sessions.delete(token);
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, "public")));
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const derived = await scrypt(password, salt, 64);
+  return `scrypt$${salt.toString("hex")}$${derived.toString("hex")}`;
+}
+async function verifyPassword(password, storedHash) {
+  const [algorithm, saltHex, hashHex] = String(storedHash || "").split("$");
+  if (algorithm !== "scrypt" || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+function startUserSession(req, res, user) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  sessions.set(token, {
+    user: { id: user.Id, fullName: user.FullName, email: user.Email },
+    expiresAt: Date.now() + SESSION_TTL
+  });
+  req.authUser = sessions.get(token).user;
+  setSessionCookie(res, token);
+}
+
+// Đăng ký tài khoản mới.
+app.post("/api/auth/register", async (req, res) => {
+  const fullName = String(req.body?.fullName || "").trim();
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  if (fullName.length < 2 || fullName.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      password.length < 8 || Buffer.byteLength(password, "utf8") > 128) {
+    return res.status(400).json({ message: "Vui lòng nhập họ tên hợp lệ, email đúng định dạng và mật khẩu từ 8 đến 128 byte." });
+  }
+  try {
+    const passwordHash = await hashPassword(password);
+    const pool = await getPool();
+    const result = await pool.request()
+      .input("fullName", sql.NVarChar(100), fullName)
+      .input("email", sql.NVarChar(254), email)
+      .input("passwordHash", sql.NVarChar(255), passwordHash)
+      .query(`INSERT INTO dbo.Users(FullName, Email, PasswordHash)
+        OUTPUT INSERTED.Id, INSERTED.FullName, INSERTED.Email
+        VALUES(@fullName, @email, @passwordHash)`);
+    startUserSession(req, res, result.recordset[0]);
+    res.status(201).json({ user: req.authUser, message: "Đăng ký tài khoản thành công." });
+  } catch (error) {
+    if (error.number === 2627 || error.number === 2601) {
+      return res.status(409).json({ message: "Email này đã được đăng ký." });
+    }
+    console.error("POST /api/auth/register:", error.message);
+    res.status(503).json({ message: "Không thể đăng ký lúc này. Hãy kiểm tra kết nối cơ sở dữ liệu." });
+  }
+});
+
+// Đăng nhập.
+app.post("/api/auth/login", async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  if (!email || !password || email.length > 254 || password.length > 128) {
+    return res.status(400).json({ message: "Vui lòng nhập email và mật khẩu." });
+  }
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input("email", sql.NVarChar(254), email)
+      .query("SELECT TOP 1 Id, FullName, Email, PasswordHash FROM dbo.Users WHERE Email = @email");
+    const user = result.recordset[0];
+    if (!user || !(await verifyPassword(password, user.PasswordHash))) {
+      return res.status(401).json({ message: "Email hoặc mật khẩu không chính xác." });
+    }
+    startUserSession(req, res, user);
+    res.json({ user: req.authUser, message: "Đăng nhập thành công." });
+  } catch (error) {
+    console.error("POST /api/auth/login:", error.message);
+    res.status(503).json({ message: "Không thể đăng nhập lúc này. Hãy kiểm tra kết nối cơ sở dữ liệu." });
+  }
+});
+
+// Lấy tài khoản đang đăng nhập.
+app.get("/api/auth/me", (req, res) => {
+  res.json({ user: req.authUser || null });
+});
+
+// Đăng xuất.
+app.post("/api/auth/logout", (req, res) => {
+  const token = readSessionToken(req);
+  if (token) sessions.delete(token);
+  clearSessionCookie(res);
+  res.json({ message: "Đã đăng xuất." });
+});
 
 const config = {
   server: process.env.DB_SERVER || "localhost",

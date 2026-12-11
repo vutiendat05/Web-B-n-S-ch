@@ -1,4 +1,5 @@
 const state = { books: [], cart: JSON.parse(localStorage.getItem("moc-cart") || "[]"), coupon: "" };
+let authUser = null;
 const money = value => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(value || 0));
 const el = id => document.getElementById(id);
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -167,6 +168,91 @@ function renderCheckout() {
     } catch (error) { toast(error.message); submit.disabled = false; submit.textContent = "Xác nhận đặt hàng"; }
   };
 }
+
+function renderAuthActions() {
+  const node = el("auth-actions");
+  if (!node) return;
+  node.innerHTML = authUser
+    ? `<a class="auth-link" href="#login">${escapeHtml(authUser.fullName)}</a>`
+    : '<a class="auth-link" href="#login">Đăng nhập</a>';
+}
+async function loadAuth() {
+  try {
+    const result = await api("/api/auth/me");
+    authUser = result.user;
+  } catch (_) {
+    authUser = null;
+  }
+  renderAuthActions();
+}
+function renderAuthPage(mode) {
+  const content = el("auth-content");
+  if (authUser) {
+    content.innerHTML = `
+      <div class="auth-card">
+        <span class="eyebrow">TÀI KHOẢN NHÀ MỘC</span>
+        <h1>Xin chào, ${escapeHtml(authUser.fullName)}!</h1>
+        <p>Bạn đang đăng nhập bằng email <b>${escapeHtml(authUser.email)}</b>.</p>
+        <button class="btn btn-outline full" id="logout-button" type="button">Đăng xuất</button>
+        <a class="auth-switch" href="#catalog">Tiếp tục khám phá sách</a>
+      </div>`;
+    el("logout-button").onclick = async () => {
+      try {
+        await api("/api/auth/logout", { method: "POST" });
+        authUser = null;
+        renderAuthActions();
+        renderAuthPage("login");
+        toast("Bạn đã đăng xuất.");
+      } catch (error) { toast(error.message); }
+    };
+    return;
+  }
+
+  const isRegister = mode === "register";
+  content.innerHTML = `
+    <div class="auth-card">
+      <span class="eyebrow">CHÀO MỪNG ĐẾN NHÀ SÁCH MỘC</span>
+      <h1>${isRegister ? "Tạo tài khoản" : "Đăng nhập"}</h1>
+      <p>${isRegister ? "Đăng ký để tạo tài khoản đọc sách của bạn." : "Đăng nhập để tiếp tục hành trình đọc sách."}</p>
+      <form id="auth-form" class="checkout-form">
+        ${isRegister ? '<label>Họ và tên<input name="fullName" required minlength="2" maxlength="100" autocomplete="name" placeholder="Nguyễn Văn An"></label>' : ""}
+        <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="ban@example.com"></label>
+        <label>Mật khẩu<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${isRegister ? "new-password" : "current-password"}" placeholder="Ít nhất 8 ký tự"></label>
+        <button class="btn btn-primary full" type="submit">${isRegister ? "Đăng ký" : "Đăng nhập"}</button>
+        <p id="auth-message" class="auth-message" role="status"></p>
+      </form>
+      <p class="auth-switch">${isRegister ? 'Đã có tài khoản? <a href="#login">Đăng nhập</a>' : 'Chưa có tài khoản? <a href="#register">Đăng ký ngay</a>'}</p>
+    </div>`;
+
+  el("auth-form").onsubmit = async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const payload = Object.fromEntries(form.entries());
+    const submit = event.currentTarget.querySelector('button[type="submit"]');
+    const message = el("auth-message");
+    submit.disabled = true;
+    submit.textContent = isRegister ? "Đang đăng ký..." : "Đang đăng nhập...";
+    message.textContent = "";
+    try {
+      const result = await api(isRegister ? "/api/auth/register" : "/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      authUser = result.user;
+      renderAuthActions();
+      renderAuthPage(mode);
+      toast(result.message);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      if (submit.isConnected) {
+        submit.disabled = false;
+        submit.textContent = isRegister ? "Đăng ký" : "Đăng nhập";
+      }
+    }
+  };
+}
+
 function navigate() {
   const hash = location.hash || "#home";
   document.querySelectorAll(".page").forEach(page => page.classList.add("hidden"));
@@ -175,6 +261,7 @@ function navigate() {
   else if (route === "catalog" || route.startsWith("catalog?")) { const params = new URLSearchParams(route.split("?")[1] || ""); if (params.has("category")) el("filter-category").value = params.get("category"); el("catalog-page").classList.remove("hidden"); renderCatalog(); }
   else if (route === "cart") { el("cart-page").classList.remove("hidden"); renderCart(); }
   else if (route === "checkout") { el("checkout-page").classList.remove("hidden"); renderCheckout(); }
+  else if (route === "login" || route === "register") { el("auth-page").classList.remove("hidden"); renderAuthPage(route); }
   else { el("home-page").classList.remove("hidden"); }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -199,4 +286,4 @@ el("clear-filters").addEventListener("click", () => {
   el("filter-rating").value = "0"; el("sort-select").value = "newest"; renderCatalog();
 });
 window.addEventListener("hashchange", navigate);
-updateCartCount(); loadBooks().then(navigate);
+updateCartCount(); loadAuth(); loadBooks().then(navigate);
