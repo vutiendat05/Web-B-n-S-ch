@@ -56,12 +56,21 @@ async function renderCatalog() {
   } catch (error) { el("catalog-grid").innerHTML = `<div class="error-state">${escapeHtml(error.message)}</div>`; }
 }
 function addToCart(id, quantity = 1) {
-  const book = state.books.find(b => b.Id === Number(id));
-  if (!book) return toast("Không tìm thấy sách.");
-  const existing = state.cart.find(x => x.id === book.Id);
-  if (existing) existing.quantity = Math.min(20, existing.quantity + quantity);
-  else state.cart.push({ id: book.Id, quantity: Math.min(20, quantity) });
-  saveCart(); toast("Đã thêm sách vào giỏ hàng.");
+    const result = CartUtils.addItemToCart(
+        state.cart,
+        state.books,
+        id,
+        quantity
+    );
+
+    if (!result.added) {
+        return toast("Không tìm thấy sách.");
+    }
+
+    state.cart = result.cart;
+
+    saveCart();
+    toast("Đã thêm sách vào giỏ hàng.");
 }
 async function showDetail(id) {
   try {
@@ -119,11 +128,11 @@ async function showDetail(id) {
   } catch (error) { el("detail-content").innerHTML = `<div class="error-state">${escapeHtml(error.message)}</div>`; }
 }
 function cartTotals() {
-  const subtotal = state.cart.reduce((sum, item) => {
-    const book = state.books.find(b => b.Id === item.id); return sum + (book ? Number(book.Price) * item.quantity : 0);
-  }, 0);
-  const discount = state.coupon === "GIAM10" ? Math.round(subtotal * .1) : 0;
-  return { subtotal, discount, total: subtotal - discount };
+    return CartUtils.calculateCartTotals(
+        state.cart,
+        state.books,
+        state.coupon
+    );
 }
 function summaryHtml() {
   const t = cartTotals();
