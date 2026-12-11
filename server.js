@@ -117,6 +117,59 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
+// Đổi mật khẩu cho tài khoản đang đăng nhập.
+app.post("/api/auth/change-password", async (req, res) => {
+  if (!req.authUser) {
+    return res.status(401).json({ message: "Vui lòng đăng nhập để đổi mật khẩu." });
+  }
+
+  const currentPassword = String(req.body?.currentPassword || "");
+  const newPassword = String(req.body?.newPassword || "");
+  const confirmPassword = String(req.body?.confirmPassword || "");
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    return res.status(400).json({ message: "Vui lòng nhập đầy đủ các trường mật khẩu." });
+  }
+  if (newPassword.length < 8 || Buffer.byteLength(newPassword, "utf8") > 128) {
+    return res.status(400).json({ message: "Mật khẩu mới phải có ít nhất 8 ký tự và không vượt quá 128 byte." });
+  }
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({ message: "Mật khẩu mới nhập lại không khớp." });
+  }
+
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input("id", sql.Int, req.authUser.id)
+      .query("SELECT TOP 1 Id, FullName, Email, PasswordHash FROM dbo.Users WHERE Id = @id");
+    const user = result.recordset[0];
+
+    if (!user || !(await verifyPassword(currentPassword, user.PasswordHash))) {
+      return res.status(401).json({ message: "Mật khẩu hiện tại không chính xác." });
+    }
+    if (await verifyPassword(newPassword, user.PasswordHash)) {
+      return res.status(400).json({ message: "Mật khẩu mới phải khác mật khẩu hiện tại." });
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    await pool.request()
+      .input("id", sql.Int, user.Id)
+      .input("passwordHash", sql.NVarChar(255), passwordHash)
+      .query("UPDATE dbo.Users SET PasswordHash = @passwordHash WHERE Id = @id");
+
+    // Thu hồi các phiên cũ, sau đó tạo lại phiên cho thiết bị hiện tại.
+    for (const [token, session] of sessions.entries()) {
+      if (session.user.id === user.Id) sessions.delete(token);
+    }
+    startUserSession(req, res, user);
+
+    return res.json({ message: "Đổi mật khẩu thành công." });
+  } catch (error) {
+    console.error("POST /api/auth/change-password:", error.message);
+    return res.status(503).json({ message: "Không thể đổi mật khẩu lúc này. Vui lòng thử lại." });
+  }
+});
+
 // Lấy tài khoản đang đăng nhập.
 app.get("/api/auth/me", (req, res) => {
   res.json({ user: req.authUser || null });

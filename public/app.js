@@ -193,9 +193,39 @@ function renderAuthPage(mode) {
         <span class="eyebrow">TÀI KHOẢN NHÀ MỘC</span>
         <h1>Xin chào, ${escapeHtml(authUser.fullName)}!</h1>
         <p>Bạn đang đăng nhập bằng email <b>${escapeHtml(authUser.email)}</b>.</p>
+        <form id="change-password-form" class="checkout-form">
+          <h2>Đổi mật khẩu</h2>
+          <label>Mật khẩu hiện tại<input name="currentPassword" type="password" required autocomplete="current-password"></label>
+          <label>Mật khẩu mới<input name="newPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Ít nhất 8 ký tự"></label>
+          <label>Nhập lại mật khẩu mới<input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <button class="btn btn-primary full" type="submit">Cập nhật mật khẩu</button>
+          <p id="change-password-message" class="auth-message" role="status"></p>
+        </form>
         <button class="btn btn-outline full" id="logout-button" type="button">Đăng xuất</button>
         <a class="auth-switch" href="#catalog">Tiếp tục khám phá sách</a>
       </div>`;
+    el("change-password-form").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const payload = Object.fromEntries(form.entries());
+      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      const message = el("change-password-message");
+      submit.disabled = true;
+      message.textContent = "";
+      try {
+        const result = await api("/api/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        event.currentTarget.reset();
+        toast(result.message);
+        message.textContent = result.message;
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    };
     el("logout-button").onclick = async () => {
       try {
         await api("/api/auth/logout", { method: "POST" });
